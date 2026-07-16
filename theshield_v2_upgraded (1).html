@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TheShield — AI Admission Caller</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --gold: #C9A84C;
+  --gold-light: #F0D080;
+  --gold-glow: rgba(201,168,76,0.15);
+  --bg: #080808;
+  --bg2: #111111;
+  --bg3: #1a1a1a;
+  --bg4: #222222;
+  --border: rgba(255,255,255,0.06);
+  --border-gold: rgba(201,168,76,0.3);
+  --text: #f0f0f0;
+  --text2: #666;
+  --text3: #444;
+  --green: #3ddc84;
+  --green-bg: rgba(61,220,132,0.08);
+  --red: #ff5c5c;
+  --red-bg: rgba(255,92,92,0.08);
+  --amber: #ffaa33;
+  --amber-bg: rgba(255,170,51,0.08);
+  --blue: #5b9cf6;
+  --blue-bg: rgba(91,156,246,0.08);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Space Grotesk',sans-serif;min-height:100vh;padding:0;}
+
+/* Layout */
+.app{display:grid;grid-template-columns:260px 1fr;min-height:100vh;}
+
+/* Sidebar */
+.sidebar{background:var(--bg2);border-right:0.5px solid var(--border);padding:24px 16px;display:flex;flex-direction:column;gap:8px;position:sticky;top:0;height:100vh;overflow-y:auto;}
+.brand{display:flex;align-items:center;gap:12px;padding:8px 8px 20px;border-bottom:0.5px solid var(--border);margin-bottom:8px;}
+.brand-logo{width:36px;height:36px;background:var(--gold);border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#080808;font-size:14px;flex-shrink:0;}
+.brand-name{font-size:14px;font-weight:600;color:var(--gold);}
+.brand-sub{font-size:10px;color:var(--text2);font-family:'JetBrains Mono',monospace;}
+
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;font-size:13px;color:var(--text2);cursor:pointer;transition:all 0.15s;border:0.5px solid transparent;}
+.nav-item:hover{background:var(--bg3);color:var(--text);}
+.nav-item.active{background:var(--gold-glow);color:var(--gold);border-color:var(--border-gold);}
+.nav-dot{width:7px;height:7px;border-radius:50%;background:var(--text3);flex-shrink:0;}
+.nav-item.active .nav-dot{background:var(--gold);}
+
+.sidebar-section{font-size:10px;color:var(--text3);font-family:'JetBrains Mono',monospace;letter-spacing:1px;text-transform:uppercase;padding:12px 12px 4px;}
+
+.status-indicator{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--bg3);border-radius:8px;margin-top:auto;font-size:12px;color:var(--text2);}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.5;transform:scale(0.85);}}
+.pulse.off{background:var(--text3);animation:none;}
+.pulse.calling{background:var(--amber);animation:pulse 0.8s infinite;}
+
+/* Main */
+.main{padding:32px;overflow-y:auto;}
+.page{display:none;}
+.page.active{display:block;}
+
+.page-header{margin-bottom:28px;}
+.page-title{font-size:22px;font-weight:600;color:var(--text);margin-bottom:4px;}
+.page-sub{font-size:13px;color:var(--text2);}
+
+/* Stats */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;}
+.stat-card{background:var(--bg2);border:0.5px solid var(--border);border-radius:12px;padding:16px;position:relative;overflow:hidden;transition:border 0.2s;}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.stat-card.gold::before{background:var(--gold);}
+.stat-card.green::before{background:var(--green);}
+.stat-card.amber::before{background:var(--amber);}
+.stat-card.red::before{background:var(--red);}
+.stat-label{font-size:11px;color:var(--text2);font-family:'JetBrains Mono',monospace;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;}
+.stat-value{font-size:32px;font-weight:700;line-height:1;}
+.stat-card.gold .stat-value{color:var(--gold);}
+.stat-card.green .stat-value{color:var(--green);}
+.stat-card.amber .stat-value{color:var(--amber);}
+.stat-card.red .stat-value{color:var(--red);}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:6px;font-family:'JetBrains Mono',monospace;}
+
+/* Progress bar */
+.progress-wrap{background:var(--bg2);border:0.5px solid var(--border);border-radius:12px;padding:16px;margin-bottom:24px;}
+.progress-label{display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-bottom:10px;font-family:'JetBrains Mono',monospace;}
+.progress-bar{height:6px;background:var(--bg4);border-radius:3px;overflow:hidden;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-light));border-radius:3px;transition:width 0.5s ease;width:0%;}
+
+/* Cards */
+.card{background:var(--bg2);border:0.5px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px;}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.card-title{font-size:12px;font-weight:500;color:var(--gold);text-transform:uppercase;letter-spacing:1px;font-family:'JetBrains Mono',monospace;}
+
+/* Inputs */
+input,select{width:100%;background:var(--bg3);border:0.5px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-size:13px;font-family:'JetBrains Mono',monospace;outline:none;transition:border 0.2s;}
+input:focus,select:focus{border-color:var(--border-gold);}
+input::placeholder{color:var(--text3);}
+.input-row{display:flex;gap:8px;margin-bottom:8px;}
+.input-row input{flex:1;}
+.input-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;}
+
+/* Buttons */
+button{cursor:pointer;font-family:'Space Grotesk',sans-serif;font-weight:500;border-radius:8px;border:none;transition:all 0.15s;font-size:13px;}
+.btn-primary{background:var(--gold);color:#080808;padding:10px 20px;font-weight:600;}
+.btn-primary:hover{background:var(--gold-light);}
+.btn-primary:disabled{opacity:0.4;cursor:not-allowed;}
+.btn-ghost{background:var(--bg3);color:var(--text2);border:0.5px solid var(--border);padding:10px 20px;}
+.btn-ghost:hover{border-color:var(--border-gold);color:var(--text);}
+.btn-success{background:var(--green-bg);color:var(--green);border:0.5px solid rgba(61,220,132,0.2);padding:6px 14px;font-size:12px;}
+.btn-success:hover{background:var(--green);color:#080808;}
+.btn-success:disabled{opacity:0.3;cursor:not-allowed;}
+.btn-danger{background:var(--red-bg);color:var(--red);border:0.5px solid rgba(255,92,92,0.2);padding:6px 10px;font-size:11px;}
+.btn-danger:hover{background:var(--red);color:white;}
+.btn-stop{background:var(--red-bg);color:var(--red);border:0.5px solid rgba(255,92,92,0.3);padding:10px 20px;}
+.btn-stop:hover{background:var(--red);color:white;}
+.btn-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+
+/* Table */
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{text-align:left;font-size:10px;color:var(--text3);font-family:'JetBrains Mono',monospace;padding:8px 12px;border-bottom:0.5px solid var(--border);text-transform:uppercase;letter-spacing:0.5px;}
+td{padding:11px 12px;border-bottom:0.5px solid var(--border);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(255,255,255,0.01);}
+.td-name{font-weight:500;color:var(--text);}
+.td-phone{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2);}
+.td-marks{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2);}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:500;padding:3px 10px;border-radius:99px;font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:0.3px;}
+.badge::before{content:'';width:5px;height:5px;border-radius:50%;}
+.b-pending{background:var(--bg3);color:var(--text3);}
+.b-pending::before{background:var(--text3);}
+.b-calling{background:var(--amber-bg);color:var(--amber);}
+.b-calling::before{background:var(--amber);animation:pulse 0.8s infinite;}
+.b-called{background:var(--blue-bg);color:var(--blue);}
+.b-called::before{background:var(--blue);}
+.b-interested{background:var(--green-bg);color:var(--green);}
+.b-interested::before{background:var(--green);}
+.b-not-interested{background:var(--red-bg);color:var(--red);}
+.b-not-interested::before{background:var(--red);}
+.b-no-answer{background:var(--amber-bg);color:var(--amber);}
+.b-no-answer::before{background:var(--amber);}
+.b-failed{background:var(--red-bg);color:var(--red);}
+.b-failed::before{background:var(--red);}
+.b-done{background:var(--green-bg);color:var(--green);}
+.b-done::before{background:var(--green);}
+
+/* Log */
+.log{background:var(--bg);border:0.5px solid var(--border);border-radius:8px;padding:12px;font-size:11px;font-family:'JetBrains Mono',monospace;max-height:140px;overflow-y:auto;margin-top:16px;}
+.log-entry{margin-bottom:4px;line-height:1.6;color:var(--text3);}
+.log-entry.ok{color:var(--green);}
+.log-entry.err{color:var(--red);}
+.log-entry.info{color:var(--amber);}
+
+/* Calling banner */
+.calling-banner{background:linear-gradient(135deg,rgba(201,168,76,0.1),rgba(201,168,76,0.05));border:0.5px solid var(--border-gold);border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:12px;margin-bottom:16px;display:none;}
+.calling-banner.show{display:flex;}
+.calling-banner-text{font-size:13px;color:var(--gold);}
+.calling-banner-sub{font-size:11px;color:var(--text2);font-family:'JetBrains Mono',monospace;margin-top:2px;}
+
+/* Calling status text */
+.call-status-text{font-size:12px;color:var(--amber);font-family:'JetBrains Mono',monospace;}
+
+/* Empty state */
+.empty-state{text-align:center;padding:40px;color:var(--text3);font-size:13px;}
+
+/* Setup page */
+.setup-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.setup-field{margin-bottom:12px;}
+.setup-label{font-size:11px;color:var(--text2);font-family:'JetBrains Mono',monospace;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;}
+.setup-note{font-size:11px;color:var(--text3);font-family:'JetBrains Mono',monospace;margin-top:6px;line-height:1.6;}
+
+/* Connected badge */
+.connected-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--green);font-family:'JetBrains Mono',monospace;background:var(--green-bg);padding:4px 10px;border-radius:99px;border:0.5px solid rgba(61,220,132,0.2);}
+
+@media(max-width:768px){
+  .app{grid-template-columns:1fr;}
+  .sidebar{display:none;}
+  .stats-grid{grid-template-columns:repeat(2,1fr);}
+  .input-grid{grid-template-columns:1fr;}
+  .setup-grid{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="brand">
+    <div class="brand-logo">TS</div>
+    <div>
+      <div class="brand-name">TheShield</div>
+      <div class="brand-sub">Admission Caller v2</div>
+    </div>
+  </div>
+
+  <div class="sidebar-section">Navigation</div>
+  <div class="nav-item active" onclick="showPage('dashboard')"><div class="nav-dot"></div>Dashboard</div>
+  <div class="nav-item" onclick="showPage('students')"><div class="nav-dot"></div>Students</div>
+  <div class="nav-item" onclick="showPage('setup')"><div class="nav-dot"></div>Setup</div>
+
+  <div class="sidebar-section" style="margin-top:16px;">System</div>
+  <div class="status-indicator">
+    <div class="pulse off" id="sys-pulse"></div>
+    <span id="sys-status">Not calling</span>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- DASHBOARD PAGE -->
+  <div class="page active" id="page-dashboard">
+    <div class="page-header">
+      <div class="page-title">Dashboard</div>
+      <div class="page-sub">Live overview of your calling campaign</div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card gold">
+        <div class="stat-label">Total</div>
+        <div class="stat-value" id="s-total">0</div>
+        <div class="stat-sub">students loaded</div>
+      </div>
+      <div class="stat-card amber">
+        <div class="stat-label">Called</div>
+        <div class="stat-value" id="s-called">0</div>
+        <div class="stat-sub">calls placed</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">Interested</div>
+        <div class="stat-value" id="s-interested">0</div>
+        <div class="stat-sub">want admission</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-label">Pending</div>
+        <div class="stat-value" id="s-pending">0</div>
+        <div class="stat-sub">not yet called</div>
+      </div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-label">
+        <span>Campaign progress</span>
+        <span id="progress-pct">0%</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+
+    <div class="calling-banner" id="calling-banner">
+      <div class="pulse calling"></div>
+      <div>
+        <div class="calling-banner-text">Calling in progress...</div>
+        <div class="calling-banner-sub" id="banner-sub">Initializing...</div>
+      </div>
+      <button class="btn-stop" onclick="stopCalling()" style="margin-left:auto;">Stop</button>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Quick Actions</div>
+        <span id="call-status-text" class="call-status-text"></span>
+      </div>
+      <div class="btn-row">
+        <button class="btn-primary" id="btn-call-all" onclick="callAll()">▶ Start Calling All Pending</button>
+        <button class="btn-ghost" onclick="showPage('students')">View Students</button>
+        <button class="btn-ghost" onclick="syncFromSheet()">↻ Sync Sheet</button>
+        <button class="btn-ghost" onclick="refreshStats()">↻ Refresh</button>
+      </div>
+      <div class="log" id="call-log"><div class="log-entry">System ready. Configure setup and start calling.</div></div>
+    </div>
+  </div>
+
+  <!-- STUDENTS PAGE -->
+  <div class="page" id="page-students">
+    <div class="page-header">
+      <div class="page-title">Students</div>
+      <div class="page-sub">Manage and call individual students</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Add Student</div>
+      <div class="input-grid">
+        <div>
+          <input type="text" id="in-name" placeholder="Student name"/>
+        </div>
+        <div>
+          <input type="text" id="in-phone" placeholder="+91XXXXXXXXXX"/>
+        </div>
+        <div>
+          <input type="text" id="in-marks" placeholder="PUC marks (optional)"/>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn-primary" onclick="addStudent()">+ Add Student</button>
+        <button class="btn-ghost" onclick="loadSample()">Load Sample Data</button>
+        <button class="btn-ghost" onclick="clearAll()" style="color:var(--red);">Clear All</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Student List</div>
+        <button class="btn-success" id="btn-call-all-2" onclick="callAll()">Call All Pending</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Phone</th><th>Marks</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody id="student-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETUP PAGE -->
+  <div class="page" id="page-setup">
+    <div class="page-header">
+      <div class="page-title">Setup</div>
+      <div class="page-sub">Configure VAPI credentials</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">VAPI Credentials</div>
+      <div class="setup-grid">
+        <div>
+          <div class="setup-field">
+            <div class="setup-label">Private API Key</div>
+            <input type="password" id="cfg-key" placeholder="sk-..."/>
+            <div class="setup-note">VAPI → Account → API Keys → Private Key</div>
+          </div>
+        </div>
+        <div>
+          <div class="setup-field">
+            <div class="setup-label">Assistant ID</div>
+            <input type="text" id="cfg-asst" placeholder="Assistant ID from VAPI"/>
+            <div class="setup-note">VAPI → Assistants → Riley → copy ID from URL</div>
+          </div>
+        </div>
+        <div>
+          <div class="setup-field">
+            <div class="setup-label">Phone Number ID</div>
+            <input type="text" id="cfg-phone-id" placeholder="VAPI Phone Number ID (Twilio)"/>
+            <div class="setup-note">VAPI → Phone Numbers → your Twilio number → copy ID</div>
+          </div>
+        </div>
+      </div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="btn-primary" onclick="saveConfig()">Save Configuration</button>
+        <span id="config-saved" style="font-size:12px;color:var(--green);font-family:'JetBrains Mono',monospace;display:none;">✓ Saved</span>
+      </div>
+      <div class="setup-note" style="margin-top:12px;">Your credentials are stored locally in this browser only. Never shared with anyone.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Google Sheets Sync</div>
+      <div class="setup-grid">
+        <div>
+          <div class="setup-field">
+            <div class="setup-label">Google Sheet ID</div>
+            <input type="text" id="cfg-sheet-id" placeholder="Paste Sheet ID from URL"/>
+            <div class="setup-note">From URL: docs.google.com/spreadsheets/d/<b>THIS-PART</b>/edit</div>
+          </div>
+        </div>
+        <div>
+          <div class="setup-field">
+            <div class="setup-label">Google API Key</div>
+            <input type="password" id="cfg-sheet-key" placeholder="Google Sheets API Key"/>
+            <div class="setup-note">Google Cloud Console → Credentials → API Key (Sheets API enabled)</div>
+          </div>
+        </div>
+      </div>
+      <div class="setup-field">
+        <div class="setup-label">Sheet Tab Name</div>
+        <input type="text" id="cfg-sheet-name" placeholder="Sheet1" style="max-width:200px;"/>
+        <div class="setup-note">Name of the tab at the bottom of your Google Sheet (default: Sheet1)</div>
+      </div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="btn-primary" onclick="saveSheetConfig()">Save & Sync Sheet</button>
+        <span id="sheet-saved" style="font-size:12px;color:var(--green);font-family:'JetBrains Mono',monospace;display:none;">✓ Synced</span>
+        <span id="sheet-err" style="font-size:12px;color:var(--red);font-family:'JetBrains Mono',monospace;display:none;"></span>
+      </div>
+      <div class="setup-note" style="margin-top:12px;">Sheet must have columns: <b>name, phone, marks, status</b> (row 1 = headers). Make sheet Viewer-public.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">How It Works</div>
+      <div style="font-size:13px;color:var(--text2);line-height:1.8;">
+        <div style="margin-bottom:8px;">1. Add student data in the Students tab</div>
+        <div style="margin-bottom:8px;">2. Configure VAPI key and Assistant ID above</div>
+        <div style="margin-bottom:8px;">3. Click "Start Calling All Pending" from Dashboard</div>
+        <div style="margin-bottom:8px;">4. AI calls each student automatically with their name</div>
+        <div>5. Track results live in Dashboard</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script>
+let students = [];
+let isCalling = false;
+let stopFlag = false;
+let config = { key: '', assistantId: '' };
+
+// Load config from localStorage
+(function(){
+  try {
+    const saved = localStorage.getItem('ts_config');
+    if(saved) { config = JSON.parse(saved); }
+    if(config.key) document.getElementById('cfg-key').value = config.key;
+    if(config.assistantId) document.getElementById('cfg-asst').value = config.assistantId;
+    if(config.phoneNumberId) document.getElementById('cfg-phone-id').value = config.phoneNumberId;
+    if(config.sheetId) document.getElementById('cfg-sheet-id').value = config.sheetId;
+    if(config.sheetApiKey) document.getElementById('cfg-sheet-key').value = config.sheetApiKey;
+    if(config.sheetName) document.getElementById('cfg-sheet-name').value = config.sheetName;
+  } catch(e){}
+})();
+
+function saveSheetConfig(){
+  config.sheetId = document.getElementById('cfg-sheet-id').value.trim();
+  config.sheetApiKey = document.getElementById('cfg-sheet-key').value.trim();
+  config.sheetName = document.getElementById('cfg-sheet-name').value.trim() || 'Sheet1';
+  try{ localStorage.setItem('ts_config', JSON.stringify(config)); }catch(e){}
+  syncFromSheet();
+}
+
+async function syncFromSheet(){
+  const errEl = document.getElementById('sheet-err');
+  const okEl = document.getElementById('sheet-saved');
+  errEl.style.display='none'; okEl.style.display='none';
+  if(!config.sheetId||!config.sheetApiKey){
+    errEl.textContent='Missing Sheet ID or API Key.'; errEl.style.display='inline';
+    log('Google Sheet: missing config','err'); return;
+  }
+  log('Syncing from Google Sheet...','info');
+  const range = encodeURIComponent(config.sheetName+'!A:D');
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${config.sheetId}/values/${range}?key=${config.sheetApiKey}`;
+  try{
+    const res = await fetch(url);
+    const data = await res.json();
+    if(data.error){ errEl.textContent='Sheet error: '+data.error.message; errEl.style.display='inline'; log('Sheet error: '+data.error.message,'err'); return; }
+    const rows = data.values||[];
+    if(rows.length<2){ errEl.textContent='Sheet is empty or missing headers.'; errEl.style.display='inline'; return; }
+    const h = rows[0].map(x=>x.toLowerCase().trim());
+    const ni=h.indexOf('name'), pi=h.indexOf('phone'), mi=h.indexOf('marks'), si=h.indexOf('status');
+    if(ni<0||pi<0){ errEl.textContent='Need columns: name, phone in row 1.'; errEl.style.display='inline'; return; }
+    students = rows.slice(1).map(r=>({
+      name: r[ni]||'', phone: r[pi]||'', marks: mi>=0?(r[mi]||''):'', status: si>=0&&r[si]?r[si].toLowerCase().replace(' ','-'):'pending'
+    })).filter(s=>s.name&&s.phone);
+    renderTable();
+    okEl.style.display='inline';
+    setTimeout(()=>okEl.style.display='none',2500);
+    log(`Google Sheet synced — ${students.length} students loaded`,'ok');
+  }catch(e){
+    errEl.textContent='Network error: '+e.message; errEl.style.display='inline';
+    log('Sheet sync failed: '+e.message,'err');
+  }
+}
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if(n.textContent.trim().toLowerCase() === id) n.classList.add('active');
+  });
+}
+
+function log(msg, type='info') {
+  const el = document.getElementById('call-log');
+  const t = new Date().toLocaleTimeString();
+  const div = document.createElement('div');
+  div.className = `log-entry ${type}`;
+  div.textContent = `[${t}] ${msg}`;
+  el.insertBefore(div, el.firstChild);
+}
+
+function updateStats() {
+  const total = students.length;
+  const called = students.filter(s => s.status !== 'pending').length;
+  const interested = students.filter(s => s.status === 'interested').length;
+  const pending = students.filter(s => s.status === 'pending').length;
+  document.getElementById('s-total').textContent = total;
+  document.getElementById('s-called').textContent = called;
+  document.getElementById('s-interested').textContent = interested;
+  document.getElementById('s-pending').textContent = pending;
+  const pct = total > 0 ? Math.round((called/total)*100) : 0;
+  document.getElementById('progress-fill').style.width = pct+'%';
+  document.getElementById('progress-pct').textContent = pct+'%';
+}
+
+function getBadge(status) {
+  const map = {
+    pending:'b-pending',calling:'b-calling',called:'b-called',
+    interested:'b-interested','not-interested':'b-not-interested',
+    'no-answer':'b-no-answer',failed:'b-failed',done:'b-done'
+  };
+  return map[status]||'b-pending';
+}
+
+function renderTable() {
+  const tbody = document.getElementById('student-table');
+  if(students.length===0){
+    tbody.innerHTML='<tr><td colspan="5" class="empty-state">No students yet. Add one above or load sample data.</td></tr>';
+    updateStats(); return;
+  }
+  tbody.innerHTML = students.map((s,i) => `
+    <tr>
+      <td class="td-name">${s.name}</td>
+      <td class="td-phone">${s.phone}</td>
+      <td class="td-marks">${s.marks||'—'}</td>
+      <td><span class="badge ${getBadge(s.status)}">${s.status}</span></td>
+      <td style="display:flex;gap:6px;align-items:center;">
+        <button class="btn-success" onclick="callOne(${i})" ${s.status!=='pending'?'disabled':''}>Call</button>
+        ${s.status!=='pending'?`<button class="btn-danger" onclick="resetOne(${i})">Reset</button>`:''}
+      </td>
+    </tr>
+  `).join('');
+  updateStats();
+}
+
+function addStudent(){
+  const name=document.getElementById('in-name').value.trim();
+  const phone=document.getElementById('in-phone').value.trim();
+  const marks=document.getElementById('in-marks').value.trim();
+  if(!name||!phone){log('Name and phone required','err');return;}
+  if(!phone.startsWith('+')){log('Phone must start with + e.g. +919876543210','err');return;}
+  students.push({name,phone,marks,status:'pending'});
+  document.getElementById('in-name').value='';
+  document.getElementById('in-phone').value='';
+  document.getElementById('in-marks').value='';
+  log(`Added: ${name} (${phone})`, 'ok');
+  renderTable();
+}
+
+function loadSample(){
+  students=[
+    {name:'Rahul Kumar',phone:'+919876543210',marks:'580/600',status:'pending'},
+    {name:'Priya Sharma',phone:'+919845123456',marks:'540/600',status:'pending'},
+    {name:'Arun Gowda',phone:'+919900112233',marks:'560/600',status:'pending'},
+    {name:'Sneha Patil',phone:'+919988776655',marks:'570/600',status:'pending'},
+    {name:'Kiran Hegde',phone:'+919876001122',marks:'545/600',status:'pending'},
+  ];
+  log('Sample data loaded — 5 students','info');
+  renderTable();
+}
+
+function clearAll(){
+  if(isCalling){log('Stop calling first','err');return;}
+  students=[];
+  renderTable();
+  log('All students cleared','info');
+}
+
+function resetOne(i){
+  students[i].status='pending';
+  log(`Reset: ${students[i].name}`,'info');
+  renderTable();
+}
+
+function saveConfig(){
+  config.key = document.getElementById('cfg-key').value.trim();
+  config.assistantId = document.getElementById('cfg-asst').value.trim();
+  config.phoneNumberId = document.getElementById('cfg-phone-id').value.trim();
+  try{ localStorage.setItem('ts_config', JSON.stringify(config)); }catch(e){}
+  const el = document.getElementById('config-saved');
+  el.style.display='inline';
+  setTimeout(()=>el.style.display='none', 2000);
+  log('Configuration saved','ok');
+}
+
+function refreshStats(){ renderTable(); log('Stats refreshed','info'); }
+
+function setSysStatus(state){
+  const pulse = document.getElementById('sys-pulse');
+  const text = document.getElementById('sys-status');
+  const banner = document.getElementById('calling-banner');
+  pulse.className = 'pulse';
+  if(state==='calling'){
+    pulse.classList.add('calling');
+    text.textContent='Calling...';
+    banner.classList.add('show');
+  } else if(state==='ready'){
+    text.textContent='System ready';
+    banner.classList.remove('show');
+  } else {
+    pulse.classList.add('off');
+    text.textContent='Not calling';
+    banner.classList.remove('show');
+  }
+}
+
+async function callOne(i){
+  if(!config.key){log('Enter VAPI key in Setup first','err');return;}
+  if(!config.assistantId){log('Enter Assistant ID in Setup first','err');return;}
+  const s = students[i];
+  students[i].status='calling';
+  renderTable();
+  log(`Calling ${s.name} at ${s.phone}...`,'info');
+  try{
+    const res = await fetch('https://api.vapi.ai/call/phone',{
+      method:'POST',
+      headers:{
+        'Authorization':'Bearer '+config.key,
+        'Content-Type':'application/json'
+      },
+      body: JSON.stringify({
+        assistantId: config.assistantId,
+        phoneNumberId: config.phoneNumberId||undefined,
+        customer:{ number: s.phone, name: s.name },
+        assistantOverrides:{ variableValues:{ name: s.name, marks: s.marks||'good' } }
+      })
+    });
+    const data = await res.json();
+    if(res.ok){
+      students[i].status='called';
+      students[i].callId=data.id;
+      log(`✓ Call placed — ${s.name} | ID: ${data.id}`,'ok');
+    } else {
+      students[i].status='failed';
+      log(`✗ Failed — ${s.name}: ${data.message||JSON.stringify(data)}`,'err');
+    }
+  } catch(e){
+    students[i].status='failed';
+    log(`✗ Network error — ${s.name}: ${e.message}`,'err');
+  }
+  renderTable();
+}
+
+async function callAll(){
+  if(isCalling){log('Already calling...','err');return;}
+  if(!config.key){log('Go to Setup → enter VAPI key first','err');showPage('setup');return;}
+  if(!config.assistantId){log('Go to Setup → enter Assistant ID first','err');showPage('setup');return;}
+  const pending = students.filter(s=>s.status==='pending');
+  if(pending.length===0){log('No pending students','err');return;}
+  isCalling=true;
+  stopFlag=false;
+  setSysStatus('calling');
+  document.getElementById('btn-call-all').disabled=true;
+  document.getElementById('btn-call-all-2').disabled=true;
+  log(`Starting campaign — ${pending.length} students to call`,'info');
+  let count=0;
+  for(let i=0;i<students.length;i++){
+    if(stopFlag) break;
+    if(students[i].status==='pending'){
+      count++;
+      document.getElementById('banner-sub').textContent=`Calling ${students[i].name} (${count}/${pending.length})`;
+      document.getElementById('call-status-text').textContent=`${count}/${pending.length} calls placed`;
+      await callOne(i);
+      if(!stopFlag) await new Promise(r=>setTimeout(r,3000));
+    }
+  }
+  isCalling=false;
+  setSysStatus('ready');
+  document.getElementById('btn-call-all').disabled=false;
+  document.getElementById('btn-call-all-2').disabled=false;
+  document.getElementById('call-status-text').textContent='Campaign complete';
+  log(stopFlag?'Calling stopped by user':'All calls placed! Campaign complete','ok');
+}
+
+function stopCalling(){
+  stopFlag=true;
+  log('Stopping after current call...','info');
+}
+
+renderTable();
+setSysStatus('off');
+</script>
+</body>
+</html>
